@@ -7,7 +7,7 @@ def validate_answer_with_llm(answer: str, context: list) -> dict:
     
     formatted_context = "\n\n---\n\n".join([doc.page_content for doc in context])
 
-    validation_llm = ChatGroq(model_name="llama-3.1-8b-instant", temperature=0.0)
+    validation_llm = ChatGroq(model_name="openai/gpt-oss-20b", temperature=0.0)
     
     validation_prompt_template = f"""You are a meticulous Validation Agent. Your task is to verify if the provided 'STATEMENT' is fully supported by the 'SOURCE TEXT'.
     

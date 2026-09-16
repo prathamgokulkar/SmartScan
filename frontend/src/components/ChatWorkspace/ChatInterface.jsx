@@ -13,6 +13,7 @@ import { ChatMessageList } from "@/components/ui/chat-message-list";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { useEffect, useRef } from "react";
+import { apiUrl } from "@/lib/api";
 
 export default function ChatInterface() {
   const [messages, setMessages] = useState([
@@ -45,7 +46,7 @@ export default function ChatInterface() {
     setIsLoading(true);
 
     try {
-      const response = await fetch("http://localhost:8000/api/query", {
+      const response = await fetch(apiUrl("/api/query"), {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

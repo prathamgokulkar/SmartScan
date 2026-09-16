@@ -1,11 +1,12 @@
 # dependencies for backend
+# Pinned to the LangChain 0.2 stack the current agents import.
 fastapi
 uvicorn
-langchain
-langchain-community
-langchain-google-genai
+langchain==0.2.17
+langchain-community==0.2.19
+langchain-google-genai==1.0.10
 chromadb
-langchain_groq
+langchain_groq==0.1.10
 python-multipart
 pypdf
 sentence-transformers
@@ -13,8 +14,7 @@ python-dotenv
 pymupdf
 pdf2image
 pytesseract
-langchain-pinecone
-qdrant-client
-langchain-qdrant
-qdrant-client==1.9.0
-langsmith
+langchain-pinecone==0.1.3
+qdrant-client>=1.10.1,<2
+langchain-qdrant==0.2.1
+langsmith>=0.1.112,<0.2

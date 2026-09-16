@@ -18,7 +18,7 @@ GROQ_MODEL_NAME = "openai/gpt-oss-20b"
 
 def extract_file_filters(question: str) -> list[str]:
     """Uses a fast LLM to parse exactly which filenames the user is targeting, if any."""
-    llm = ChatGroq(model_name="llama-3.1-8b-instant", temperature=0.0)
+    llm = ChatGroq(model_name="openai/gpt-oss-20b", temperature=0.0)
     prompt = f"""You are a query router. The user may be asking a question about a specific file or files.
     Analyze the question: '{question}'
     If the user explicitly specifies any file names (e.g. 'in invoice123.pdf', 'from receipt.txt'), return them in a strict JSON array of strings. 

@@ -2,6 +2,7 @@ import React, { useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { IconUpload, IconTrash, IconFileAnalytics } from "@tabler/icons-react";
 import { useDropzone } from "react-dropzone";
+import { apiUrl } from "@/lib/api";
 
 const mainVariant = {
   initial: { x: 0, y: 0 },
@@ -57,7 +58,7 @@ export const FileUpload = ({ onChange }) => {
         formData.append('files', file);
       });
 
-      const response = await fetch('http://localhost:8000/api/process-invoice', {
+      const response = await fetch(apiUrl("/api/process-invoice"), {
         method: 'POST',
         body: formData,
       });

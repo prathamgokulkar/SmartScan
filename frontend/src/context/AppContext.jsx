@@ -1,4 +1,5 @@
 import { createContext, useState, useCallback, useRef, useEffect } from "react";
+import { apiUrl } from "@/lib/api";
 
 export const AppContext = createContext();
 
@@ -33,7 +34,7 @@ export function AppProvider({ children }) {
       const formData = new FormData();
       formData.append("file", file);
 
-      const response = await fetch("http://localhost:8000/api/process-invoice", {
+      const response = await fetch(apiUrl("/api/process-invoice"), {
         method: "POST",
         body: formData,
       });
@@ -76,7 +77,7 @@ export function AppProvider({ children }) {
     setMessages((prev) => [...prev, userMessage]);
 
     try {
-      const response = await fetch("http://localhost:8000/api/query", {
+      const response = await fetch(apiUrl("/api/query"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question }),
