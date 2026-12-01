@@ -4,23 +4,17 @@ from functools import lru_cache
 # Structure: { query_string: { "answer": str, "source_documents": list } }
 _manual_cache = {}
 
-def get_cached_response(query: str):
-    """
-    Checks if the exact query exists in our manual cache.
-    Returns the cached dict or None.
-    """
-    normalized_query = query.strip().lower()
-    if normalized_query in _manual_cache:
-        print(f"--- Cache: HIT for query '{query}' ---")
-        return _manual_cache[normalized_query]
-    
-    print(f"--- Cache: MISS for query '{query}' ---")
+def get_cached_response(query: str, owner: str = ""):
+    """Exact question for one user. A shared cache would return someone else's answer."""
+    key = f"{owner}|{(query or '').strip().lower()}"
+    if key in _manual_cache:
+        print("--- Cache: HIT ---")
+        return _manual_cache[key]
+    print("--- Cache: MISS ---")
     return None
 
-def cache_response(query: str, response: str):
-    """
-    Saves the response to the cache.
-    """
-    normalized_query = query.strip().lower()
-    _manual_cache[normalized_query] = response
-    print(f"--- Cache: STORED response for '{query}' ---")
+
+def cache_response(query: str, response: str, owner: str = ""):
+    key = f"{owner}|{(query or '').strip().lower()}"
+    _manual_cache[key] = response
+    print("--- Cache: STORED ---")

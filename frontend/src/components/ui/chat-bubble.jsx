@@ -20,19 +20,29 @@ export function ChatBubble({ variant = "received", className, children }) {
 }
 
 // 🔹 Chat bubble message box
-export function ChatBubbleMessage({ variant = "received", isLoading, children }) {
+export function ChatBubbleMessage({
+  variant = "received",
+  isLoading,
+  loadingLabel = "Reading your PDFs…",
+  className,
+  children,
+}) {
   return (
     <div
       className={cn(
         "rounded-lg p-3",
-        variant === "sent" ? "bg-primary text-primary-foreground" : "bg-muted"
+        variant === "sent" ? "bg-primary text-primary-foreground" : "bg-muted",
+        className
       )}
     >
       {isLoading ? (
-        <div className="flex items-center space-x-2">
-          <div className="w-2 h-2 bg-current rounded-full animate-bounce" />
-          <div className="w-2 h-2 bg-current rounded-full animate-bounce delay-150" />
-          <div className="w-2 h-2 bg-current rounded-full animate-bounce delay-300" />
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <div className="flex items-center space-x-1.5" aria-hidden="true">
+            <div className="w-2 h-2 bg-current rounded-full animate-bounce" />
+            <div className="w-2 h-2 bg-current rounded-full animate-bounce delay-150" />
+            <div className="w-2 h-2 bg-current rounded-full animate-bounce delay-300" />
+          </div>
+          <span>{loadingLabel}</span>
         </div>
       ) : (
         children

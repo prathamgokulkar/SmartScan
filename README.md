@@ -11,10 +11,10 @@ A full-stack, AI-powered application for conversing with your financial document
 7. Fast Inference: Powered by the high-speed Groq API for near-instantaneous LLM responses.
 
 ### Architecture
-- Frontend: React + Vite, served by nginx in Docker (host port 5173)
-- Backend: Python + FastAPI (port 8000)
+- Frontend: React + Vite; production image is nginx (host port 80) with `/api` proxied to the backend
+- Backend: Python + FastAPI (port 8000; also reached via the frontend origin in production)
 - AI Orchestration: LangChain
-- Vector Database: Qdrant
+- Vector Database: Qdrant (Compose network only; dashboard on 6333 in **dev** overlay)
 - Embedding Model: Hugging Face all-MiniLM-L6-v2
 - Language Model (LLM): Groq API
 - OCR Engine: Tesseract OCR
@@ -36,22 +36,36 @@ GROQ_API_KEY="gsk_YourSecretKeyHere"
 
 Optional compose interpolation values are documented in [.env.example](.env.example).
 
-2. Start the stack
+2. Start the stack (dev, live reload)
 
 From this directory (`SmartScan/`):
 
 ```
-docker compose up --build
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up
 ```
 
-Or run `./start-dev.sh`.
+Or run `./start-dev.sh` / `.\start-dev.ps1`.
 
-- App UI: http://localhost:5173
-- Backend API: http://localhost:8000
-- Backend health: http://localhost:8000/health
-- Qdrant: http://localhost:6333/dashboard
+This bind-mounts backend/frontend source into the containers. Uvicorn `--reload` and Vite HMR pick up code edits. Do **not** add `--build` unless you changed `requirements.txt` or a Dockerfile. Compose reuses `smartscan-backend` and `smartscan-frontend-dev`; the first dev start builds the Vite image once if it is missing.
 
-Browser calls the backend at `http://localhost:8000` (`VITE_API_URL`). The backend reaches Qdrant at `http://qdrant:6333` on the Compose network.
+Production-style nginx frontend (static build, same-origin `/api`, Qdrant and the API not published on the host):
+
+```
+docker compose -f docker-compose.yml up --build
+```
+
+- Dev UI: http://localhost:5173 (dev overlay). Production UI: http://localhost (port 80, or `HTTP_PORT`).
+- Backend API on the host: http://localhost:8000 only with the **dev** overlay.
+- Health: http://localhost:5173/health in dev, or http://localhost/health in production.
+- Qdrant dashboard: only with the **dev** overlay (`http://localhost:6333/dashboard`)
+
+The production frontend image leaves `VITE_API_URL` empty so the browser calls `/api` on the same host. nginx proxies `/api` and `/health` to `backend:8000` (SSE buffering off, 12MB upload limit). Dev Vite still uses `http://localhost:8000`.
+
+Qdrant listens only on the Compose network in production compose. Do not publish `6333` on AWS.
+
+**AWS:** follow [docs/aws-deploy.md](docs/aws-deploy.md). The first deploy is one `t3.medium` in `ap-south-1` plus this Compose file. Set `PUBLIC_APP_URL` to that instance's public address. Do not start NAT, a load balancer, or EFS on the $100 credit.
+
+**Check the answers still match your receipts:** [docs/one-user-engineering.md](docs/one-user-engineering.md). After the PDFs are indexed, from `backend/` run `python -m evals.run_eval`.
 
 ### API Endpoints
 - GET /health: Liveness check.

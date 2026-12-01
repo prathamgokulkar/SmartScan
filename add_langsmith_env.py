@@ -6,17 +6,17 @@ env_path = 'backend/.env'
 # Content to append
 langsmith_config = """
 # LangSmith Configuration
-LANGCHAIN_TRACING_V2=true
-LANGCHAIN_ENDPOINT="https://api.smith.langchain.com"
-LANGCHAIN_API_KEY="<your_langsmith_api_key_here>"
-LANGCHAIN_PROJECT="IntelliAgent-PDF"
+LANGSMITH_TRACING=true
+LANGSMITH_ENDPOINT=https://api.smith.langchain.com
+LANGSMITH_API_KEY=
+LANGSMITH_PROJECT=smartscan
 """
 
 try:
     with open(env_path, 'r') as f:
         content = f.read()
     
-    if "LANGCHAIN_TRACING_V2" not in content:
+    if "LANGSMITH_TRACING" not in content and "LANGCHAIN_TRACING_V2" not in content:
         with open(env_path, 'a') as f:
             f.write(langsmith_config)
         print("Success: Appended LangSmith config to .env")

@@ -2,7 +2,8 @@ import React, { useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { IconUpload, IconTrash, IconFileAnalytics } from "@tabler/icons-react";
 import { useDropzone } from "react-dropzone";
-import { apiUrl } from "@/lib/api";
+import { apiFetch } from "@/lib/api";
+import { useWorkspace } from "@/context/WorkspaceContext";
 
 const mainVariant = {
   initial: { x: 0, y: 0 },
@@ -10,27 +11,82 @@ const mainVariant = {
 };
 
 export const FileUpload = ({ onChange }) => {
+  const { markIndexed, markCleared, isIndexed, setIsIndexing, signOut } = useWorkspace();
   const [files, setFiles] = useState([]);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [analysisStatus, setAnalysisStatus] = useState(null); // { type: 'success' | 'error', message: string }
+  const [isClearing, setIsClearing] = useState(false);
+  const [analysisStatus, setAnalysisStatus] = useState(null);
   const fileInputRef = useRef(null);
 
   const handleFileChange = (newFiles) => {
-    const updatedFiles = [...files, ...newFiles];
+    const incoming = Array.from(newFiles || []);
+    const pdfs = incoming.filter(
+      (file) =>
+        file.type === "application/pdf" ||
+        file.name.toLowerCase().endsWith(".pdf")
+    );
+    if (pdfs.length === 0) {
+      setAnalysisStatus({
+        type: "error",
+        message: "Only PDF files can be indexed.",
+      });
+      return;
+    }
+    const updatedFiles = [...files, ...pdfs];
     setFiles(updatedFiles);
-    setAnalysisStatus(null); // Clear previous analysis status when new file is uploaded
+    setAnalysisStatus(
+      incoming.length === pdfs.length
+        ? null
+        : {
+            type: "error",
+            message: "Some files were skipped because they are not PDFs. Click Analyse to index the PDFs that were added.",
+          }
+    );
     if (onChange) onChange(updatedFiles);
   };
 
-  const handleClearFiles = (e) => {
-    e.stopPropagation(); // Prevent event from bubbling to parent
-    e.preventDefault(); // Prevent default behavior
-    setFiles([]);
-    setAnalysisStatus(null); // Clear analysis status
-    if (fileInputRef.current) {
-      fileInputRef.current.value = ''; // Reset file input
+  const removeFileAt = (index, e) => {
+    e.stopPropagation();
+    e.preventDefault();
+    const updated = files.filter((_, i) => i !== index);
+    setFiles(updated);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    if (onChange) onChange(updated);
+  };
+
+  const handleClearFiles = async (e) => {
+    e.stopPropagation();
+    e.preventDefault();
+    setIsClearing(true);
+    try {
+      const response = await apiFetch("/api/clear-store", {
+        method: "POST",
+      });
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        const detail =
+          errorData.detail ||
+          "Your documents could not be cleared. They were left as they were.";
+        if (response.status === 401 && !String(detail).toLowerCase().includes("api key")) {
+          signOut();
+        }
+        throw new Error(detail);
+      }
+      setFiles([]);
+      setAnalysisStatus(null);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+      markCleared();
+      if (onChange) onChange([]);
+    } catch (err) {
+      setAnalysisStatus({
+        type: "error",
+        message: err.message || "Could not clear document memory.",
+      });
+    } finally {
+      setIsClearing(false);
     }
-    if (onChange) onChange([]);
   };
 
   const handleAnalyzePDF = async (e) => {
@@ -50,6 +106,7 @@ export const FileUpload = ({ onChange }) => {
     }
 
     setIsAnalyzing(true);
+    setIsIndexing(true);
     setAnalysisStatus(null);
 
     try {
@@ -58,50 +115,65 @@ export const FileUpload = ({ onChange }) => {
         formData.append('files', file);
       });
 
-      const response = await fetch(apiUrl("/api/process-invoice"), {
-        method: 'POST',
+      const response = await apiFetch("/api/process-invoice", {
+        method: "POST",
         body: formData,
       });
 
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.detail || errorData.error || 'Failed to analyze PDF');
+        const errorData = await response.json().catch(() => ({}));
+        const detail = errorData.detail || errorData.error || "Indexing failed. Your previous documents were left in place if the new files were rejected.";
+        if (response.status === 401 && !String(detail).toLowerCase().includes("api key")) {
+          signOut();
+        }
+        throw new Error(detail);
       }
 
       const data = await response.json();
       if (data.success) {
-        setAnalysisStatus({ type: 'success', message: data.message || 'PDFs analyzed and indexed successfully!' });
+        const indexedNames =
+          Array.isArray(data.files) && data.files.length > 0
+            ? data.files
+            : files.map((file) => file.name);
+        markIndexed(indexedNames);
+        setAnalysisStatus({
+          type: "success",
+          message: `${indexedNames.length} PDF${indexedNames.length === 1 ? "" : "s"} indexed. Ask about ${indexedNames.length === 1 ? "this file" : "these files"} in the chat.`,
+        });
       } else {
-        throw new Error(data.message || 'Analysis failed');
+        throw new Error(data.message || "Analysis failed");
       }
     } catch (err) {
       setAnalysisStatus({ type: 'error', message: err.message || 'Error analyzing PDF' });
     } finally {
       setIsAnalyzing(false);
+      setIsIndexing(false);
     }
   };
 
   const handleClick = (e) => {
-    // Allow checking files even if some are uploaded, to add more? 
-    // For now, let's keep the logic simple: always allow clicking to add more if we want,
-    // or if we want to replace. The current logic blocks click if files > 0.
-    // Changing to allow clicking to add more files.
+    e.stopPropagation();
     fileInputRef.current?.click();
   };
 
   const { getRootProps, isDragActive } = useDropzone({
     multiple: true,
     noClick: true,
+    accept: { "application/pdf": [".pdf"] },
     onDrop: handleFileChange,
-    onDropRejected: (error) => console.log(error),
+    onDropRejected: () =>
+      setAnalysisStatus({
+        type: "error",
+        message: "Only PDF files can be indexed.",
+      }),
   });
 
   return (
     <div className="w-full" {...getRootProps()}>
       <motion.div
-        onClick={handleClick}
+        onClick={files.length === 0 ? handleClick : undefined}
         whileHover={files.length === 0 ? "animate" : undefined}
-        className={`p-10 group/file block rounded-lg w-full relative overflow-hidden ${
+        className={`p-6 md:p-8 group/file block rounded-lg w-full relative overflow-hidden border border-gray-200 ${
           files.length === 0 ? "cursor-pointer" : "cursor-default"
         }`}
       >
@@ -110,6 +182,7 @@ export const FileUpload = ({ onChange }) => {
           id="file-upload-handle"
           type="file"
           multiple
+          accept="application/pdf,.pdf"
           onChange={(e) => handleFileChange(Array.from(e.target.files || []))}
           className="hidden"
         />
@@ -120,20 +193,12 @@ export const FileUpload = ({ onChange }) => {
         </div>
 
         {/* Upload Instructions */}
-        <div 
-          className="flex flex-col items-center justify-center"
-          onClick={(e) => {
-            // Don't stop propagation for button clicks
-            if (files.length > 0 && !e.target.closest('button')) {
-              e.stopPropagation();
-            }
-          }}
-        >
+        <div className="flex flex-col items-center justify-center">
           <p className="relative z-20 font-sans font-bold text-foreground text-base">
-            Upload File
+            Upload PDFs
           </p>
-          <p className="relative z-20 font-sans font-normal text-muted-foreground text-base mt-2">
-            Drag or drop your files here or click to upload multiple PDFs
+          <p className="relative z-20 font-sans font-normal text-muted-foreground text-base mt-2 text-center max-w-md">
+            Drag in one or more PDFs, then click Analyse. Chat will not see them until indexing finishes.
           </p>
 
           <div className="relative w-full mt-10 max-w-xl mx-auto">
@@ -154,13 +219,22 @@ export const FileUpload = ({ onChange }) => {
                     >
                       {file.name}
                     </motion.p>
-                    <motion.p
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      className="rounded-lg px-2 py-1 w-fit flex-shrink-0 text-sm text-foreground bg-white border border-gray-200 shadow-sm"
-                    >
-                      {(file.size / (1024 * 1024)).toFixed(2)} MB
-                    </motion.p>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <motion.p
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        className="rounded-lg px-2 py-1 w-fit text-sm text-foreground bg-white border border-gray-200 shadow-sm"
+                      >
+                        {(file.size / (1024 * 1024)).toFixed(2)} MB
+                      </motion.p>
+                      <button
+                        type="button"
+                        onClick={(e) => removeFileAt(idx, e)}
+                        className="text-xs text-red-600 hover:underline"
+                      >
+                        Remove
+                      </button>
+                    </div>
                   </div>
 
                   <div className="flex text-sm md:flex-row flex-col items-start md:items-center w-full mt-2 justify-between text-muted-foreground">
@@ -199,7 +273,7 @@ export const FileUpload = ({ onChange }) => {
                     animate={{ opacity: 1 }}
                     className="text-foreground flex flex-col items-center"
                   >
-                    Drop it
+                    Drop PDF
                     <IconUpload className="h-4 w-4 text-foreground" />
                   </motion.p>
                 ) : (
@@ -212,7 +286,15 @@ export const FileUpload = ({ onChange }) => {
           {/* Action Buttons */}
           {files.length > 0 && (
             <div className="flex flex-col items-center gap-3 mt-6">
-              {/* Analyse PDF Button */}
+              <button
+                type="button"
+                onClick={handleClick}
+                disabled={isAnalyzing}
+                onMouseDown={(e) => e.stopPropagation()}
+                className="relative z-50 px-4 py-2 bg-white hover:bg-gray-50 border border-gray-300 text-foreground rounded-md text-sm"
+              >
+                Add more PDFs
+              </button>
               <button
                 type="button"
                 onClick={handleAnalyzePDF}
@@ -233,36 +315,60 @@ export const FileUpload = ({ onChange }) => {
                 ) : (
                   <>
                     <IconFileAnalytics className="w-4 h-4" />
-                    Analyse PDF
+                    {files.length === 1 ? "Analyse PDF" : `Analyse ${files.length} PDFs`}
                   </>
                 )}
               </button>
-
-              {/* Status Message */}
-              {analysisStatus && (
-                <div
-                  className={`relative z-50 px-4 py-2 rounded-md text-sm ${
-                    analysisStatus.type === 'success'
-                      ? 'bg-green-100 text-green-800 border border-green-300'
-                      : 'bg-red-100 text-red-800 border border-red-300'
-                  }`}
-                >
-                  {analysisStatus.message}
-                </div>
-              )}
 
               {/* Clear Button */}
               <button
                 type="button"
                 onClick={handleClearFiles}
+                disabled={isClearing}
                 onMouseDown={(e) => e.stopPropagation()}
                 onMouseUp={(e) => e.stopPropagation()}
-                className="relative z-50 px-4 py-2 bg-red-500 hover:bg-red-600 text-white rounded-md flex items-center gap-2 transition-all duration-200 shadow-sm cursor-pointer"
+                className="relative z-50 px-4 py-2 bg-red-500 hover:bg-red-600 disabled:bg-red-400 disabled:cursor-not-allowed text-white rounded-md flex items-center gap-2 transition-all duration-200 shadow-sm cursor-pointer"
                 style={{ pointerEvents: 'auto' }}
               >
                 <IconTrash className="w-4 h-4" />
-                Clear Documents
+                {isClearing
+                  ? "Clearing memory…"
+                  : isIndexed
+                    ? "Clear indexed documents"
+                    : "Remove files"}
               </button>
+              {isIndexed && (
+                <p className="relative z-50 text-xs text-muted-foreground">
+                  This also wipes the vector store, not just the file list.
+                </p>
+              )}
+            </div>
+          )}
+
+          {files.length === 0 && isIndexed && (
+            <button
+              type="button"
+              onClick={handleClearFiles}
+              disabled={isClearing}
+              onMouseDown={(e) => e.stopPropagation()}
+              onMouseUp={(e) => e.stopPropagation()}
+              className="relative z-50 mt-6 px-4 py-2 bg-red-500 hover:bg-red-600 disabled:bg-red-400 disabled:cursor-not-allowed text-white rounded-md flex items-center gap-2 transition-all duration-200 shadow-sm cursor-pointer mx-auto"
+              style={{ pointerEvents: "auto" }}
+            >
+              <IconTrash className="w-4 h-4" />
+              {isClearing ? "Clearing memory…" : "Clear indexed documents"}
+            </button>
+          )}
+
+          {analysisStatus && (
+            <div
+              className={`relative z-50 mt-4 px-4 py-2 rounded-md text-sm text-center ${
+                analysisStatus.type === "success"
+                  ? "bg-green-100 text-green-800 border border-green-300"
+                  : "bg-red-100 text-red-800 border border-red-300"
+              }`}
+            >
+              {analysisStatus.message}
             </div>
           )}
         </div>

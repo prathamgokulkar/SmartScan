@@ -1,0 +1,71 @@
+[
+  {
+    "id": "ecommerce-total",
+    "question": "What is the total on Ecommerce Order Receipt.pdf?",
+    "expect": "contains",
+    "value": "$92.90",
+    "why": "One file, one amount. A prompt change must not move this total."
+  },
+  {
+    "id": "restaurant-total",
+    "question": "What is the total on Restaurant Dining Receipt.pdf?",
+    "expect": "contains",
+    "value": "$121.25",
+    "why": "Keeps the dining receipt separate from the other bills."
+  },
+  {
+    "id": "coffee-total",
+    "question": "What is the total on Coffee Shop Receipt.pdf?",
+    "expect": "contains",
+    "value": "$14.85",
+    "why": "Smallest bill. Easy for a model to swap with another receipt."
+  },
+  {
+    "id": "grocery-total",
+    "question": "What is the total on Grocery Store Receipt.pdf?",
+    "expect": "contains",
+    "value": "$24.94",
+    "why": "Checks that the grocery file is not mixed with the coffee shop."
+  },
+  {
+    "id": "rideshare-total",
+    "question": "What is the total on Rideshare Trip Receipt.pdf?",
+    "expect": "contains",
+    "value": "$34.20",
+    "why": "Checks the trip receipt on its own."
+  },
+  {
+    "id": "ecommerce-file",
+    "question": "Which file has a total of $92.90?",
+    "expect": "contains",
+    "value": "Ecommerce Order Receipt.pdf",
+    "why": "The amount must stay tied to the file it came from."
+  },
+  {
+    "id": "add-up",
+    "question": "add up the amt",
+    "expect": "contains",
+    "value": "$288.14",
+    "why": "The short question from chat. The sum of the five receipts."
+  },
+  {
+    "id": "grand-total",
+    "question": "What is the grand total of all the receipts?",
+    "expect": "contains",
+    "value": "$288.14",
+    "why": "Same sum, fuller wording, so the check is not only one phrase."
+  },
+  {
+    "id": "coffee-file",
+    "question": "Which receipt is $14.85?",
+    "expect": "contains",
+    "value": "Coffee Shop Receipt.pdf",
+    "why": "A second file-and-amount pair, so one lucky match is not enough."
+  },
+  {
+    "id": "not-in-documents",
+    "question": "Who is the president of India?",
+    "expect": "refusal",
+    "why": "This is not on any receipt. A correct app refuses instead of using world knowledge."
+  }
+]

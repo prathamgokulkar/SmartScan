@@ -9,4 +9,6 @@ if [[ ! -f backend/.env ]]; then
   exit 1
 fi
 
-docker compose up --build "$@"
+echo "Starting SmartScan in Docker dev mode (live reload, no image rebuild)."
+echo "Rebuild only if you change requirements.txt or a Dockerfile: add --build"
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up "$@"

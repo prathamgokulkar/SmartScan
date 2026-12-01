@@ -4,6 +4,7 @@ __pycache__/
 venv/
 .DS_Store
 backend/qdrant_storage/
+backend/data/
 logs/
 frontend/node_modules/
 frontend/dist/
